@@ -349,10 +349,12 @@ class MelisCmsCategoryMediaController extends MelisAbstractActionController
                          $imageError = true;
                     }
                 }
-                // Allow-list d'extensions non exécutables, tous types.
-                $allowedExt = ['jpg','jpeg','png','gif','webp','svg','bmp','ico','pdf','doc','docx','xls','xlsx','ppt','pptx','odt','ods','odp','txt','csv','rtf','zip'];
-                $uploadExt  = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
-                if (!in_array($uploadExt, $allowedExt, true)) {
+                /**
+                 * Garde partagée du service — la même que la brick React : allow-list
+                 * d'extensions ET type MIME réel (finfo) croisé avec l'extension.
+                 */
+                $uploadExt = $categoryMediaSvc->validatedExtension($fileName, $fileType == 'image' ? 'image' : 'file', $file['tmp_name']);
+                if ($uploadExt === null) {
                     $imageError = true;
                     $message = 'tr_meliscms_categories_upload_file_wrong_extension';
                 }
