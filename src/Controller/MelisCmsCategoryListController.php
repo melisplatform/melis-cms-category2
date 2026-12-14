@@ -412,22 +412,38 @@ class MelisCmsCategoryListController extends MelisAbstractActionController
         if($request->isPost()) {
              
             $datas = $request->getPost()->toArray();
-             
+
             if (!empty($datas)){
-                
-                $fatherId = $datas['cat2_father_cat_id'];
-                $old_fatherId = $datas['old_parent'];
-                unset($datas['old_parent']);
-                
-                // Updating the current Parent Category with new Children
-                $this->udpateCategoryTreeViewAction($datas, $fatherId, true);
-                
-                if ($old_fatherId!=$fatherId){
-                    // updating Old Parent Category
-                    $this->udpateCategoryTreeViewAction($datas, $old_fatherId, false);
+
+                $fatherId = (int) ($datas['cat2_father_cat_id'] ?? -1);
+                $old_fatherId = (int) ($datas['old_parent'] ?? -1);
+
+                /**
+                 * Allow-list des colonnes sauvegardées + contrôles d'existence de la catégorie
+                 * et d'absence de cycle (parentCreatesCycle).
+                 */
+                $datas = [
+                    'cat2_id'            => (int) ($datas['cat2_id'] ?? 0),
+                    'cat2_order'         => (int) ($datas['cat2_order'] ?? 0),
+                    'cat2_father_cat_id' => $fatherId,
+                ];
+
+                $categoryTable = $this->getServiceManager()->get('MelisCmsCategory2Table');
+                $categorySvc   = $this->getServiceManager()->get('MelisCmsCategory2Service');
+                $exists = $datas['cat2_id'] > 0
+                    && !empty($categoryTable->getEntryById($datas['cat2_id'])->current());
+
+                if ($exists && ! $categorySvc->parentCreatesCycle($datas['cat2_id'], $fatherId)) {
+                    // Updating the current Parent Category with new Children
+                    $this->udpateCategoryTreeViewAction($datas, $fatherId, true);
+
+                    if ($old_fatherId!=$fatherId){
+                        // updating Old Parent Category
+                        $this->udpateCategoryTreeViewAction($datas, $old_fatherId, false);
+                    }
+
+                    $status = 1;
                 }
-                
-                $status = 1;
             }
         }
          
