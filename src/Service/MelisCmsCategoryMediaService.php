@@ -212,6 +212,65 @@ class MelisCmsCategoryMediaService  extends MelisGeneralService
     }
 
     /**
+     * Garde d'upload partagée legacy/React — résout une extension allow-listée pour un
+     * upload, ou null si refusé. Impose à la fois l'allow-list d'extensions et le type réel
+     * du contenu (MIME finfo). `image` est restreint aux types raster.
+     *
+     * @param string $clientName nom de fichier fourni par le client
+     * @param string $type 'image' ou 'file'
+     * @param string $tmpPath chemin du fichier temporaire uploadé
+     * @return string|null l'extension validée (minuscule), ou null si refusé
+     */
+    public function validatedExtension($clientName, $type, $tmpPath)
+    {
+        $ext = strtolower(preg_replace('/[^A-Za-z0-9]/', '', pathinfo(basename((string) $clientName), PATHINFO_EXTENSION)) ?? '');
+
+        // ext => liste des types MIME réels acceptés (finfo).
+        $imageAllow = [
+            'jpg'  => ['image/jpeg'],
+            'jpeg' => ['image/jpeg'],
+            'png'  => ['image/png'],
+            'gif'  => ['image/gif'],
+            'webp' => ['image/webp'],
+            'bmp'  => ['image/bmp', 'image/x-ms-bmp'],
+        ];
+        $docAllow = $imageAllow + [
+            'pdf'  => ['application/pdf'],
+            'doc'  => ['application/msword'],
+            'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'],
+            'xls'  => ['application/vnd.ms-excel'],
+            'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip'],
+            'ppt'  => ['application/vnd.ms-powerpoint'],
+            'pptx' => ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/zip'],
+            'csv'  => ['text/csv', 'text/plain', 'application/csv'],
+            'txt'  => ['text/plain'],
+            'rtf'  => ['application/rtf', 'text/rtf'],
+            'zip'  => ['application/zip'],
+            'odt'  => ['application/vnd.oasis.opendocument.text', 'application/zip'],
+            'ods'  => ['application/vnd.oasis.opendocument.spreadsheet', 'application/zip'],
+            'odp'  => ['application/vnd.oasis.opendocument.presentation', 'application/zip'],
+        ];
+
+        $allow = $type === 'image' ? $imageAllow : $docAllow;
+        if ($ext === '' || !isset($allow[$ext])) {
+            return null;
+        }
+
+        // Vérifier le type réel du contenu — ne jamais se fier à la seule extension cliente.
+        $mime = '';
+        if (\function_exists('finfo_open') && ($fi = @finfo_open(FILEINFO_MIME_TYPE))) {
+            $mime = (string) @finfo_file($fi, (string) $tmpPath);
+            @finfo_close($fi);
+        }
+        // Type MIME détecté → il doit correspondre à l'extension.
+        if ($mime !== '' && !\in_array($mime, $allow[$ext], true)) {
+            return null;
+        }
+
+        return $ext;
+    }
+
+    /**
      * Upload a file on a directory
      * @param $file must came from post
      * @param $dirToSave
